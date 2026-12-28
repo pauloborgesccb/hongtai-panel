@@ -176,7 +176,7 @@ def render_gauges(stats: Stats, size: tuple[int, int], fonts: Fonts, theme: Them
         parts = []
         if stats.cpu_freq:
             parts.append(f"{stats.cpu_freq:.2f} GHz")
-        parts.append(f"up {stats.uptime_hours:.0f}h")
+        parts.append(f"ligado {stats.uptime_hours:.0f}h")
         _center(d, (w // 2, h - int(24 * s)), "   ".join(parts), fonts.at(17 * s), pal.dim)
     return img
 

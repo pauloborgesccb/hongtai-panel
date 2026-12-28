@@ -33,15 +33,17 @@ SERVICE = "hongtai-panel.service"
 METRIC_KEYS = list(METRICS)
 METRIC_LABELS = [METRICS[k][0] for k in METRIC_KEYS]
 FITS = ["cover", "contain", "stretch"]
+FIT_LABELS = {"cover": "Preencher", "contain": "Conter", "stretch": "Esticar"}
+LAYOUT_LABELS = {"gauges": "Medidores", "compact": "Compacto"}
 
 COLOR_FIELDS = [
-    ("background", "Background"),
-    ("foreground", "Text"),
-    ("dim", "Muted text"),
-    ("track", "Gauge track"),
-    ("cool", "Low load"),
-    ("warm", "Medium load"),
-    ("hot", "High load"),
+    ("background", "Fundo"),
+    ("foreground", "Texto"),
+    ("dim", "Texto secundário"),
+    ("track", "Trilho do medidor"),
+    ("cool", "Carga baixa"),
+    ("warm", "Carga média"),
+    ("hot", "Carga alta"),
 ]
 
 
@@ -95,7 +97,7 @@ def section(title: str) -> Gtk.Label:
 
 class Window(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application):
-        super().__init__(application=app, title="LCD Panel")
+        super().__init__(application=app, title="Painel LCD")
         self.set_default_size(940, 620)
 
         self.config = Config.load()
@@ -120,8 +122,8 @@ class Window(Gtk.ApplicationWindow):
 
         notebook = Gtk.Notebook()
         notebook.set_hexpand(True)
-        notebook.append_page(self._build_display_tab(), Gtk.Label(label="Display"))
-        notebook.append_page(self._build_theme_tab(), Gtk.Label(label="Theme"))
+        notebook.append_page(self._build_display_tab(), Gtk.Label(label="Tela"))
+        notebook.append_page(self._build_theme_tab(), Gtk.Label(label="Tema"))
         outer.append(notebook)
 
         GLib.timeout_add(500, self._tick)
@@ -135,15 +137,15 @@ class Window(Gtk.ApplicationWindow):
 
         self.switch = Gtk.Switch()
         self.switch.set_valign(Gtk.Align.CENTER)
-        self.switch.set_tooltip_text("Start or stop the panel service")
+        self.switch.set_tooltip_text("Liga ou desliga o serviço do painel")
         self.switch.set_active(service_active())
         self.switch.connect("state-set", self._on_switch)
-        header.pack_start(Gtk.Label(label="Panel"))
+        header.pack_start(Gtk.Label(label="Painel"))
         header.pack_start(self.switch)
 
-        self.apply_btn = Gtk.Button(label="Apply")
+        self.apply_btn = Gtk.Button(label="Aplicar")
         self.apply_btn.add_css_class("suggested-action")
-        self.apply_btn.set_tooltip_text("Save settings and restart the panel service")
+        self.apply_btn.set_tooltip_text("Salva as configurações e reinicia o serviço do painel")
         self.apply_btn.connect("clicked", self._on_apply)
         header.pack_end(self.apply_btn)
 
@@ -180,22 +182,22 @@ class Window(Gtk.ApplicationWindow):
 
         cfg = self.config
         self.mode_dd = dropdown(
-            ["Panel display", "Mirror a screen"],
+            ["Exibir no painel", "Espelhar uma tela"],
             MODES.index(cfg.mode) if cfg.mode in MODES else 0,
         )
         self.mode_dd.connect("notify::selected", lambda *_: self._refresh_mode_sensitivity())
-        page.append(row("Mode", self.mode_dd))
+        page.append(row("Modo", self.mode_dd))
 
-        self.overlay = Gtk.CheckButton(label="Show system stats")
+        self.overlay = Gtk.CheckButton(label="Mostrar dados do sistema")
         self.overlay.set_active(cfg.overlay)
         self.overlay.set_tooltip_text(
-            "Draw CPU/GPU/RAM over the background. Turn off for background only."
+            "Desenha CPU/GPU/RAM sobre o fundo. Desligue para mostrar só o fundo."
         )
         self.overlay.connect("toggled", lambda *_: self._refresh_mode_sensitivity())
         page.append(self.overlay)
 
         self.layout_dd = dropdown(
-            [k.title() for k in LAYOUTS],
+            [LAYOUT_LABELS.get(k, k.title()) for k in LAYOUTS],
             list(LAYOUTS).index(cfg.layout) if cfg.layout in LAYOUTS else 0,
         )
         self.layout_dd.connect("notify::selected", lambda *_: self._touch())
@@ -204,17 +206,17 @@ class Window(Gtk.ApplicationWindow):
 
         self.fps = Gtk.SpinButton.new_with_range(1, 60, 1)
         self.fps.set_value(cfg.fps)
-        page.append(row("Frame rate", self.fps, "Higher costs more CPU; 15 is plenty for stats"))
+        page.append(row("Quadros por segundo", self.fps, "Mais alto gasta mais CPU; 15 basta para os dados"))
 
         self.sample = Gtk.SpinButton.new_with_range(0.1, 10.0, 0.1)
         self.sample.set_digits(1)
         self.sample.set_value(cfg.sample_interval)
         self.sample.connect("value-changed", lambda *_: self._on_sample_changed())
         sample_row = row(
-            "Sensor refresh", self.sample,
-            "Seconds between readings, independent of frame rate. Below about "
-            "0.5s, CPU and network figures get jumpy because they are measured "
-            "over the interval.",
+            "Leitura dos sensores", self.sample,
+            "Segundos entre leituras, independente dos quadros por segundo. Abaixo "
+            "de uns 0,5s, CPU e rede oscilam porque são medidas dentro do "
+            "intervalo.",
         )
         page.append(sample_row)
         self.sample_note = Gtk.Label(xalign=0, wrap=True)
@@ -226,25 +228,25 @@ class Window(Gtk.ApplicationWindow):
         self.brightness = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         self.brightness.set_value(cfg.brightness)
         self.brightness.set_draw_value(True)
-        page.append(row("Brightness", self.brightness))
+        page.append(row("Brilho", self.brightness))
 
-        self.fit_dd = dropdown([f.title() for f in FITS],
+        self.fit_dd = dropdown([FIT_LABELS.get(f, f.title()) for f in FITS],
                                FITS.index(cfg.fit) if cfg.fit in FITS else 0)
-        fit_row = row("Scaling", self.fit_dd, "How images and video fill a square panel")
+        fit_row = row("Ajuste", self.fit_dd, "Como imagens e vídeos ocupam o painel")
         page.append(fit_row)
         self._scaling_widgets = [fit_row]
 
-        page.append(section("Background"))
+        page.append(section("Fundo"))
 
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        pick = Gtk.Button(label="Choose files…")
+        pick = Gtk.Button(label="Escolher arquivos…")
         pick.connect("clicked", self._on_pick_media)
         buttons.append(pick)
-        clear = Gtk.Button(label="Clear")
+        clear = Gtk.Button(label="Limpar")
         clear.connect("clicked", self._on_clear_media)
         buttons.append(clear)
         playlist_row = row("Playlist", buttons,
-                           "Images and videos play in order behind the stats. Leave empty for a plain background.")
+                           "Imagens e vídeos tocam em ordem atrás dos dados. Deixe vazio para um fundo liso.")
         page.append(playlist_row)
 
         self.media_label = Gtk.Label(label=self._summarise_media(), xalign=0, wrap=True)
@@ -252,11 +254,11 @@ class Window(Gtk.ApplicationWindow):
 
         self.interval = Gtk.SpinButton.new_with_range(1, 3600, 1)
         self.interval.set_value(cfg.image_interval)
-        interval_row = row("Seconds per image", self.interval,
-                           "How long each still is held. Videos play to their end.")
+        interval_row = row("Segundos por imagem", self.interval,
+                           "Quanto tempo cada imagem fica. Vídeos tocam até o fim.")
         page.append(interval_row)
 
-        self.loop = Gtk.CheckButton(label="Repeat playlist")
+        self.loop = Gtk.CheckButton(label="Repetir playlist")
         self.loop.set_active(cfg.loop)
         page.append(self.loop)
         self._media_widgets = [playlist_row, self.media_label, interval_row, self.loop]
@@ -276,25 +278,25 @@ class Window(Gtk.ApplicationWindow):
         page.set_margin_end(14)
 
         theme = self.config.theme
-        page.append(section("Over a background"))
+        page.append(section("Sobre um fundo"))
 
         self.scrim = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
         self.scrim.set_value(theme.scrim * 100)
         self.scrim.set_draw_value(True)
         self.scrim.connect("value-changed", lambda *_: self._touch())
-        page.append(row("Dim background", self.scrim,
-                        "How much to darken the background so the stats stay readable."))
+        page.append(row("Escurecer fundo", self.scrim,
+                        "Quanto escurecer o fundo para os dados continuarem legíveis."))
 
-        self.auto_contrast = Gtk.CheckButton(label="Dim bright backgrounds automatically")
+        self.auto_contrast = Gtk.CheckButton(label="Escurecer fundos claros automaticamente")
         self.auto_contrast.set_active(theme.auto_contrast)
         self.auto_contrast.set_tooltip_text(
-            "Treat the slider as a minimum and darken pale wallpapers further, "
-            "so light images cannot wash out the text."
+            "Usa o controle como mínimo e escurece mais os fundos claros, "
+            "para imagens claras não apagarem o texto."
         )
         self.auto_contrast.connect("toggled", lambda *_: self._touch())
         page.append(self.auto_contrast)
 
-        page.append(section("Colours"))
+        page.append(section("Cores"))
         self.color_buttons: dict[str, Gtk.ColorDialogButton] = {}
         for key, label in COLOR_FIELDS:
             btn = Gtk.ColorDialogButton.new(Gtk.ColorDialog())
@@ -304,38 +306,38 @@ class Window(Gtk.ApplicationWindow):
             self.color_buttons[key] = btn
             page.append(row(label, btn))
 
-        page.append(section("Gauges layout"))
+        page.append(section("Layout Medidores"))
         self.arc_dds: list[Gtk.DropDown] = []
         for i in range(3):
             current = theme.arcs[i] if i < len(theme.arcs) else None
-            items = ["(none)"] + METRIC_LABELS
+            items = ["(nenhum)"] + METRIC_LABELS
             idx = (METRIC_KEYS.index(current) + 1) if current in METRIC_KEYS else 0
             dd = dropdown(items, idx)
             dd.connect("notify::selected", lambda *_: self._touch())
             self.arc_dds.append(dd)
-            page.append(row(f"Arc {i + 1}", dd))
+            page.append(row(f"Arco {i + 1}", dd))
 
         self.bar_dds: list[Gtk.DropDown] = []
         for i in range(3):
             current = theme.bars[i] if i < len(theme.bars) else None
-            items = ["(none)"] + METRIC_LABELS
+            items = ["(nenhum)"] + METRIC_LABELS
             idx = (METRIC_KEYS.index(current) + 1) if current in METRIC_KEYS else 0
             dd = dropdown(items, idx)
             dd.connect("notify::selected", lambda *_: self._touch())
             self.bar_dds.append(dd)
-            page.append(row(f"Meter {i + 1}", dd))
+            page.append(row(f"Barra {i + 1}", dd))
 
-        self.show_net = Gtk.CheckButton(label="Show network rates")
+        self.show_net = Gtk.CheckButton(label="Mostrar velocidade da rede")
         self.show_net.set_active(theme.show_network)
         self.show_net.connect("toggled", lambda *_: self._touch())
         page.append(self.show_net)
 
-        self.show_footer = Gtk.CheckButton(label="Show clock speed and uptime")
+        self.show_footer = Gtk.CheckButton(label="Mostrar frequência e tempo ligado")
         self.show_footer.set_active(theme.show_footer)
         self.show_footer.connect("toggled", lambda *_: self._touch())
         page.append(self.show_footer)
 
-        page.append(section("Compact layout"))
+        page.append(section("Layout Compacto"))
         self.cell_dds: list[Gtk.DropDown] = []
         for i in range(4):
             current = theme.cells[i] if i < len(theme.cells) else "cpu"
@@ -343,9 +345,9 @@ class Window(Gtk.ApplicationWindow):
             dd = dropdown(METRIC_LABELS, idx)
             dd.connect("notify::selected", lambda *_: self._touch())
             self.cell_dds.append(dd)
-            page.append(row(f"Cell {i + 1}", dd))
+            page.append(row(f"Célula {i + 1}", dd))
 
-        reset = Gtk.Button(label="Reset theme to defaults")
+        reset = Gtk.Button(label="Restaurar tema padrão")
         reset.set_margin_top(12)
         reset.connect("clicked", self._on_reset_theme)
         page.append(reset)
@@ -360,16 +362,16 @@ class Window(Gtk.ApplicationWindow):
     def _summarise_media(self) -> str:
         paths = self.config.media_paths
         if not paths:
-            return "Nothing selected."
+            return "Nada selecionado."
         if len(paths) == 1:
             return Path(paths[0]).name
         videos = sum(1 for p in paths if is_video(p))
         stills = len(paths) - videos
         parts = []
         if stills:
-            parts.append(f"{stills} image{'s' if stills != 1 else ''}")
+            parts.append(f"{stills} imagem" if stills == 1 else f"{stills} imagens")
         if videos:
-            parts.append(f"{videos} video{'s' if videos != 1 else ''}")
+            parts.append(f"{videos} vídeo{'s' if videos != 1 else ''}")
         return " + ".join(parts) + f" — first: {Path(paths[0]).name}"
 
     def _touch(self) -> None:
@@ -379,13 +381,13 @@ class Window(Gtk.ApplicationWindow):
     def _on_sample_changed(self) -> None:
         value = self.sample.get_value()
         if value < 0.5:
-            note = "Very fast — CPU and network readings will look jumpy."
+            note = "Muito rápido: CPU e rede vão oscilar."
         elif value <= 2.0:
-            note = "Smooth and responsive."
+            note = "Suave e responsivo."
         elif value <= 5.0:
-            note = "Calm; brief spikes may be missed."
+            note = "Tranquilo; picos curtos podem passar despercebidos."
         else:
-            note = "Very slow — good for a glanceable display, poor for spotting spikes."
+            note = "Muito lento: bom para olhar de relance, ruim para ver picos."
         self.sample_note.set_text(note)
         # Rebuild the preview collector so the change is visible immediately.
         self.collector = Collector(value)
@@ -445,16 +447,16 @@ class Window(Gtk.ApplicationWindow):
             # Without the rule the service starts and immediately dies on
             # EACCES, which reads as "the switch is broken". Ask for the rule
             # instead. The window is unresponsive while the auth dialog is up.
-            self._flash("Installing udev rule…")
+            self._flash("Instalando a regra udev…")
             while GLib.MainContext.default().iteration(False):
                 pass  # paint the label before blocking on the password prompt
             if cmd_install_udev(None) != 0:
-                self._flash("Could not install the udev rule — panel needs device access")
+                self._flash("Não foi possível instalar a regra udev; o painel precisa de acesso ao dispositivo")
                 self._set_switch(False)
                 return True
         result = systemctl("start" if state else "stop", SERVICE)
         if result.returncode != 0:
-            self._flash(f"Service {'start' if state else 'stop'} failed")
+            self._flash(f"Falha ao {'ligar' if state else 'desligar'} o serviço")
         return False
 
     def _on_apply(self, _btn) -> None:
@@ -463,9 +465,9 @@ class Window(Gtk.ApplicationWindow):
         self._dirty = False
         if service_active():
             result = systemctl("restart", SERVICE)
-            self._flash("Applied" if result.returncode == 0 else "Restart failed")
+            self._flash("Aplicado" if result.returncode == 0 else "Falha ao reiniciar")
         else:
-            self._flash("Saved (service is stopped)")
+            self._flash("Salvo (serviço desligado)")
 
     def _on_reset_theme(self, _btn) -> None:
         default = Theme()
@@ -487,10 +489,10 @@ class Window(Gtk.ApplicationWindow):
 
     def _on_pick_media(self, _btn) -> None:
         dialog = Gtk.FileDialog()
-        dialog.set_title("Choose images and videos")
+        dialog.set_title("Escolher imagens e vídeos")
 
         media_filter = Gtk.FileFilter()
-        media_filter.set_name("Images and videos")
+        media_filter.set_name("Imagens e vídeos")
         for suffix in sorted(IMAGE_SUFFIXES | VIDEO_SUFFIXES):
             media_filter.add_suffix(suffix.lstrip("."))
         filters = Gio.ListStore.new(Gtk.FileFilter)
@@ -534,7 +536,7 @@ class Window(Gtk.ApplicationWindow):
         try:
             self._update_preview()
         except Exception as exc:  # a broken preview must not kill the GUI
-            self.preview_note.set_text(f"Preview unavailable: {exc}")
+            self.preview_note.set_text(f"Prévia indisponível: {exc}")
         return True
 
     def _preview_background(self, cfg) -> "Image.Image | None":
@@ -570,8 +572,8 @@ class Window(Gtk.ApplicationWindow):
                          cfg.layout, background=background)
             self._show_pil(img)
             self.preview_note.set_text(
-                "Live preview of your current settings. Press Apply to send it to the panel."
-                if self._dirty else "Live preview of your current settings."
+                "Prévia ao vivo das configurações atuais. Clique em Aplicar para enviar ao painel."
+                if self._dirty else "Prévia ao vivo das configurações atuais."
             )
             return
 
@@ -586,13 +588,13 @@ class Window(Gtk.ApplicationWindow):
                     pass
             age = time.time() - mtime
             self.preview_note.set_text(
-                "Showing the panel's current frame."
-                if age < 5 else f"Last frame was {age:.0f}s ago — is the service running?"
+                "Mostrando o quadro atual do painel."
+                if age < 5 else f"Último quadro há {age:.0f}s; o serviço está rodando?"
             )
         else:
             self.picture.set_paintable(None)
             self.preview_note.set_text(
-                "No preview yet. Start the panel to see what it is showing."
+                "Ainda sem prévia. Ligue o painel para ver o que ele mostra."
             )
 
     def _show_pil(self, img) -> None:

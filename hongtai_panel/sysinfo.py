@@ -272,14 +272,14 @@ _register("ram", "RAM", lambda s: s.ram_percent,
           lambda s: f"{s.ram_used_gb:.1f} / {s.ram_total_gb:.0f} GB")
 _register("vram", "VRAM", lambda s: s.gpu_mem_percent,
           lambda s: f"{s.gpu_mem_percent:.0f}%" if s.gpu_mem_percent is not None else "--")
-_register("disk", "DISK", lambda s: s.disk_percent, lambda s: f"{s.disk_percent:.0f}%")
-_register("cpu_temp", "CPU TEMP", lambda s: s.cpu_temp, lambda s: _fmt_temp(s.cpu_temp))
-_register("gpu_temp", "GPU TEMP", lambda s: s.gpu_temp, lambda s: _fmt_temp(s.gpu_temp))
-_register("gpu_power", "GPU PWR", lambda s: s.gpu_power,
+_register("disk", "DISCO", lambda s: s.disk_percent, lambda s: f"{s.disk_percent:.0f}%")
+_register("cpu_temp", "TEMP CPU", lambda s: s.cpu_temp, lambda s: _fmt_temp(s.cpu_temp))
+_register("gpu_temp", "TEMP GPU", lambda s: s.gpu_temp, lambda s: _fmt_temp(s.gpu_temp))
+_register("gpu_power", "POT GPU", lambda s: s.gpu_power,
           lambda s: f"{s.gpu_power:.0f} W" if s.gpu_power is not None else "--")
-_register("net_down", "DOWN", lambda s: min(100.0, s.net_down_mbps),
+_register("net_down", "DOWNLOAD", lambda s: min(100.0, s.net_down_mbps),
           lambda s: f"{s.net_down_mbps:.1f} Mb/s")
-_register("net_up", "UP", lambda s: min(100.0, s.net_up_mbps),
+_register("net_up", "UPLOAD", lambda s: min(100.0, s.net_up_mbps),
           lambda s: f"{s.net_up_mbps:.1f} Mb/s")
 
 
