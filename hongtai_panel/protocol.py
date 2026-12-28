@@ -307,10 +307,29 @@ class Panel:
 
     def send_frame(self, payload: bytes) -> None:
         """Push one encoded frame (JPEG, or RGB565 on SPI panels)."""
+        if self.info.angle == 180:
+            payload = self._rotate_180(payload)
         if self.info.is_spi or not self.info.uses_length_header:
             self._write(payload)
         else:
             self._write(image_frame(payload))
+
+    def _rotate_180(self, payload: bytes) -> bytes:
+        """Panels mounted at 180 degrees report angle=180 but display frames unrotated.
+
+        Every source funnels through send_frame (video and mirror pass raw MJPEG),
+        so the flip happens here once for all modes.
+        """
+        if self.info.is_spi:
+            return bytes(memoryview(payload).cast("H")[::-1])
+        import io
+
+        from PIL import Image
+
+        from .render import encode
+
+        with Image.open(io.BytesIO(payload)) as im:
+            return encode(im.rotate(180), self.info.max_frame_kb)
 
     def send_file(self, data: bytes) -> None:
         """Upload a blob in 20 KiB chunks, matching the vendor app's pacing."""
