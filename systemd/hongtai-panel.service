@@ -15,6 +15,8 @@ ExecStart=%h/.local/bin/hongtai-panel run
 ExecStopPost=-%h/.local/bin/hongtai-panel clear
 Restart=always
 RestartSec=5
+# Mirror mode blocks in a GLib loop waiting for the portal and never sees SIGTERM.
+TimeoutStopSec=5
 
 [Install]
 WantedBy=default.target
