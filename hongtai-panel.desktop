@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=LCD Panel
-GenericName=AIO Screen Control
-Comment=Control the HONGTAI LCD panel on your AIO cooler
+Name=Painel LCD
+GenericName=Controle da tela do water cooler
+Comment=Controla a tela LCD HONGTAI do water cooler
 Exec=hongtai-panel gui
 Icon=video-display
 Terminal=false
 Categories=Settings;HardwareSettings;
-Keywords=lcd;panel;aio;cooler;monitor;screen;
+Keywords=lcd;panel;painel;aio;cooler;water;monitor;screen;tela;
 StartupNotify=true
