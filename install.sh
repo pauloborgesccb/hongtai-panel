@@ -9,6 +9,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
+# The GUI needs PyGObject from the distro, so prefer the distro Python over
+# pyenv/conda shims that shadow python3 on PATH. Override with PYTHON=...
+PY="${PYTHON:-$( [[ -x /usr/bin/python3 ]] && echo /usr/bin/python3 || command -v python3 )}"
+python3() { "$PY" "$@"; }
+pip() { "$PY" -m pip "$@"; }
+
 WANT_SERVICE=1
 [[ "${1:-}" == "--no-service" ]] && WANT_SERVICE=0
 
@@ -20,7 +26,7 @@ ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
 
 say "Checking dependencies"
 
-if ! command -v python3 >/dev/null; then
+if [[ -z "$PY" ]]; then
     echo "python3 is required" >&2
     exit 1
 fi
@@ -53,9 +59,24 @@ python3 -c "import gi; gi.require_version('Gst','1.0')" 2>/dev/null && ok "GStre
 # -- package -----------------------------------------------------------------
 
 say "Installing the package"
-pip install --user --upgrade . >/dev/null
 BIN="$(python3 -c 'import site,os;print(os.path.join(site.USER_BASE,"bin"))')"
-ok "installed to $BIN/hongtai-panel"
+if pip install --user --upgrade . >/dev/null 2>&1; then
+    ok "installed to $BIN/hongtai-panel"
+elif [[ ${#missing[@]} -eq 0 ]]; then
+    # Distros that mark the system Python as externally managed (PEP 668) refuse
+    # pip --user. The dependencies already come from the distro, so run straight
+    # from this checkout through a small wrapper instead.
+    mkdir -p "$BIN"
+    cat > "$BIN/hongtai-panel" <<WRAPPER
+#!/bin/sh
+PYTHONPATH="$PWD" exec $PY -c 'import sys; from hongtai_panel.cli import main; sys.exit(main())' "\$@"
+WRAPPER
+    chmod +x "$BIN/hongtai-panel"
+    ok "pip refused (externally managed Python); wrapper installed to $BIN/hongtai-panel"
+else
+    echo "pip could not install the package; install Pillow, psutil and pyserial from your distro and re-run" >&2
+    exit 1
+fi
 
 case ":$PATH:" in
     *":$BIN:"*) ;;
@@ -66,7 +87,9 @@ esac
 
 say "Granting device access"
 RULE=/etc/udev/rules.d/70-hongtai-panel.rules  # install-udev also drops the old 99- copy
-if [[ -f "$RULE" ]]; then
+if [[ -n "${HONGTAI_SKIP_UDEV:-}" ]]; then
+    ok "udev rule skipped (HONGTAI_SKIP_UDEV set)"
+elif [[ -f "$RULE" ]]; then
     ok "udev rule already installed"
 else
     "$BIN/hongtai-panel" install-udev || warn "could not install the udev rule; run it yourself later"
@@ -75,7 +98,8 @@ fi
 # -- desktop entry -----------------------------------------------------------
 
 say "Installing the desktop entry"
-install -Dm644 hongtai-panel.desktop "$HOME/.local/share/applications/hongtai-panel.desktop"
+sed "s|^Exec=hongtai-panel|Exec=$BIN/hongtai-panel|" hongtai-panel.desktop \
+    > "$HOME/.local/share/applications/hongtai-panel.desktop"
 update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 ok "\"LCD Panel\" added to your application menu"
 
