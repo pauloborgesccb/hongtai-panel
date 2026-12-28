@@ -1,5 +1,10 @@
 # hongtai-panel
 
+> **Fork:** adds 180° rotation for panels that report `angle=180` (e.g. Round5 Notus,
+> `TXW818-ST7796-3.5inch-hor`), a stop timeout for the systemd service, and a
+> Brazilian Portuguese UI. Setup guide in Portuguese, together with the Liketec/VMAX
+> case screen: [pauloborgesccb/lcd-telas](https://github.com/pauloborgesccb/lcd-telas).
+
 **Linux support for the LCD screen on LovingCool AIO CPU coolers.**
 
 These coolers ship a small square display on the pump head, and the only
